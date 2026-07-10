@@ -1,55 +1,142 @@
-# DocuVault
+<div align="center">
 
-Private PDF RAG search powered by local AI.
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=220&color=0:020617,35:312E81,70:6D28D9,100:111827&text=DocuVault&fontColor=FFFFFF&fontSize=64&fontAlignY=38&desc=Private%20PDF%20RAG%20Search%20Powered%20by%20Local%20AI&descSize=18&descAlignY=58&animation=fadeIn" alt="DocuVault banner" />
 
-DocuVault is a local-first document intelligence app that lets you upload PDFs, index their contents, and ask natural-language questions with source-backed answers. It uses Ollama for local embeddings and answer generation, SQLite for persistence, and a Next.js dashboard for document search and chat.
+<a href="https://git.io/typing-svg">
+  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=22&duration=2600&pause=850&color=A78BFA&center=true&vCenter=true&width=900&lines=Upload+PDFs.+Ask+Questions.+Inspect+Sources.;Local-first+RAG+with+Ollama+and+SQLite.;Dockerized+Next.js+Document+Intelligence+Workspace." alt="Typing SVG" />
+</a>
 
-## Features
+<br />
+<br />
 
-- Upload and index text-based PDF documents
-- Extract PDF text and split it into searchable chunks
-- Generate local embeddings with Ollama
-- Retrieve relevant chunks using cosine similarity
-- Ask questions with source-backed AI answers
-- Prioritize the currently selected document while still allowing fallback to older indexed files
-- Store indexed documents, chunks, chats, and messages in SQLite
-- Run locally with npm or inside Docker
-- Keep uploaded PDFs and the SQLite database out of Git by default
+<img src="https://img.shields.io/badge/Next.js-16-111827?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js" />
+<img src="https://img.shields.io/badge/TypeScript-5-312E81?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+<img src="https://img.shields.io/badge/Ollama-Local%20AI-6D28D9?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama" />
+<img src="https://img.shields.io/badge/SQLite-Local%20Storage-4F46E5?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
+<img src="https://img.shields.io/badge/Docker-Ready-2563EB?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+
+<br />
+<br />
+
+<a href="https://github.com/armaanxd/docuvault">
+  <img src="https://img.shields.io/badge/Repository-18181B?style=flat-square&logo=github&logoColor=white" alt="Repository" />
+</a>
+<img src="https://img.shields.io/badge/Privacy-Local--First-7C3AED?style=flat-square" alt="Local first" />
+<img src="https://img.shields.io/badge/Model-Llama%203.1-A78BFA?style=flat-square" alt="Llama 3.1" />
+<img src="https://img.shields.io/badge/Embeddings-nomic--embed--text-60A5FA?style=flat-square" alt="nomic embed text" />
+
+</div>
+
+---
+
+## Overview
+
+**DocuVault** is a local-first document intelligence workspace for private PDF search. It lets users upload PDF files, index their content, ask natural-language questions, and receive source-backed answers generated through a local Ollama model.
+
+The app is designed as a practical RAG system rather than a simple chatbot: documents are parsed, chunked, embedded, stored, retrieved by semantic similarity, and passed into a local LLM with source context.
+
+---
+
+## Product Highlights
+
+<table>
+  <tr>
+    <td><strong>Private by Design</strong></td>
+    <td>PDFs, extracted chunks, embeddings, and chat history stay in local SQLite storage.</td>
+  </tr>
+  <tr>
+    <td><strong>Local AI Pipeline</strong></td>
+    <td>Uses Ollama for both embeddings and response generation, avoiding external AI APIs.</td>
+  </tr>
+  <tr>
+    <td><strong>Source-Backed Answers</strong></td>
+    <td>Returns evidence cards so users can inspect which chunks supported the answer.</td>
+  </tr>
+  <tr>
+    <td><strong>Active Document Priority</strong></td>
+    <td>Prioritizes the currently selected PDF while still allowing fallback to older indexed files.</td>
+  </tr>
+  <tr>
+    <td><strong>Dockerized Runtime</strong></td>
+    <td>Ships with Dockerfile and Docker Compose support for reproducible local deployment.</td>
+  </tr>
+</table>
+
+---
+
+## Feature Matrix
+
+| Capability | Status | Implementation |
+|---|---:|---|
+| PDF upload | Complete | Next.js route handler with local file storage |
+| Text extraction | Complete | `pdf-parse` |
+| Chunking | Complete | Overlapping text chunks |
+| Embeddings | Complete | Ollama `nomic-embed-text` |
+| Vector search | Complete | Local cosine similarity |
+| Answer generation | Complete | Ollama `llama3.1` |
+| Source citations | Complete | Ranked source cards |
+| Active document priority | Complete | Score boosting for selected document |
+| Chat persistence | Complete | SQLite chats and messages tables |
+| Docker support | Complete | Multi-stage Dockerfile and Compose |
+| Authentication | Planned | Per-user isolation is on the roadmap |
+| OCR | Planned | For scanned/image-only PDFs |
+
+---
 
 ## Tech Stack
 
+<div align="center">
+
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16, React 19, TypeScript |
-| Styling | Tailwind CSS |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend | Next.js App Router API Routes |
 | Local AI | Ollama |
 | Chat Model | Llama 3.1 |
 | Embeddings | nomic-embed-text |
-| PDF Parsing | pdf-parse |
-| Database | SQLite, better-sqlite3 |
-| Retrieval | Local cosine similarity |
-| Deployment | Docker, Docker Compose |
+| PDF Processing | pdf-parse |
+| Database | SQLite with better-sqlite3 |
+| Retrieval | Cosine similarity over local embeddings |
+| Containerization | Docker, Docker Compose |
+
+</div>
+
+---
 
 ## Architecture
 
-```text
-PDF Upload
-   |
-   v
-PDF Text Extraction
-   |
-   v
-Chunking
-   |
-   v
-Ollama Embeddings
-   |
-   v
-SQLite Storage
-   |
-   v
-Question Embedding -> Vector Search -> Context Selection -> Ollama Answer
+```mermaid
+flowchart TD
+    A[PDF Upload] --> B[Store PDF Locally]
+    B --> C[Extract Text]
+    C --> D[Split Into Chunks]
+    D --> E[Generate Embeddings with Ollama]
+    E --> F[(SQLite: Documents + Chunks)]
+
+    G[User Question] --> H[Question Embedding]
+    H --> I[Cosine Similarity Search]
+    F --> I
+    I --> J[Ranked Context Selection]
+    J --> K[Ollama Llama 3.1]
+    K --> L[Answer + Evidence Sources]
 ```
+
+---
+
+## Retrieval Behavior
+
+DocuVault uses a current-document-first retrieval strategy.
+
+| Scenario | Behavior |
+|---|---|
+| User uploads a new PDF | The new PDF becomes the active document automatically |
+| User asks a question after upload | Chunks from the active document receive priority |
+| Older PDF contains the better answer | The system can still retrieve from older indexed documents |
+| User selects an older PDF | That PDF becomes the active search context |
+
+This prevents newly asked questions from accidentally leaning on stale context while preserving cross-document search when it is relevant.
+
+---
 
 ## Project Structure
 
@@ -79,29 +166,30 @@ Dockerfile
 docker-compose.yml
 ```
 
-## Requirements
+---
 
-- Node.js 22+
-- npm
-- Ollama
-- Docker Desktop, optional
+## Quick Start
 
-Install Ollama models:
+<details open>
+<summary><strong>1. Install Ollama Models</strong></summary>
 
 ```bash
 ollama pull nomic-embed-text
 ollama pull llama3.1
 ```
 
-Verify Ollama is available:
+Verify Ollama:
 
 ```bash
 ollama list
 ```
 
-## Environment Variables
+</details>
 
-Create `.env.local` in the project root:
+<details open>
+<summary><strong>2. Configure Environment</strong></summary>
+
+Create `.env.local`:
 
 ```env
 OLLAMA_BASE_URL=http://localhost:11434
@@ -109,23 +197,13 @@ OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 OLLAMA_CHAT_MODEL=llama3.1
 ```
 
-For Docker on macOS, the compose file uses:
+</details>
 
-```env
-OLLAMA_BASE_URL=http://host.docker.internal:11434
-```
-
-## Local Development
-
-Install dependencies:
+<details open>
+<summary><strong>3. Run Locally</strong></summary>
 
 ```bash
 npm install
-```
-
-Run the development server:
-
-```bash
 npm run dev
 ```
 
@@ -135,9 +213,13 @@ Open:
 http://localhost:3000
 ```
 
+</details>
+
+---
+
 ## Docker
 
-Make sure Ollama is running on your host machine, then start the app:
+Make sure Ollama is running on the host machine, then start DocuVault:
 
 ```bash
 docker compose up --build
@@ -149,17 +231,15 @@ Open:
 http://localhost:3000
 ```
 
-Stop the container:
+The Docker configuration uses:
 
-```bash
-Ctrl + C
+```env
+OLLAMA_BASE_URL=http://host.docker.internal:11434
 ```
 
-Run again:
+This allows the containerized Next.js app to reach Ollama running on macOS.
 
-```bash
-docker compose up
-```
+---
 
 ## Production Build
 
@@ -168,32 +248,80 @@ npm run build
 npm run start
 ```
 
-## Privacy Notes
+Expected routes:
 
-DocuVault is designed as a local-first app. Uploaded PDFs, extracted chunks, vector embeddings, and chat history are stored locally in the `data/` directory.
+```text
+/                       Static app shell
+/api/documents          Document listing
+/api/documents/upload   PDF upload and indexing
+/api/chat               RAG chat endpoint
+```
 
-The current version does not include user authentication. If deployed publicly, all users would share the same SQLite database unless an account system and per-user data isolation are added.
+---
 
-Do not upload sensitive documents to a public deployment without authentication, authorization, and user-specific storage.
+## Privacy Model
 
-## Current Limitations
+| Data | Storage |
+|---|---|
+| Uploaded PDFs | `data/uploads/` |
+| SQLite database | `data/rag.db` |
+| Extracted chunks | SQLite |
+| Embeddings | SQLite |
+| Chat history | SQLite |
+| AI provider | Local Ollama |
 
-- Scanned PDFs and image-only PDFs are not supported yet because OCR is not implemented
-- Multi-user authentication is not implemented yet
-- SQLite vector search is implemented manually with cosine similarity
-- Public cloud deployment requires a hosted Ollama service or a hosted AI provider
+The repository ignores local data files by default:
+
+```gitignore
+data/rag.db
+data/rag.db-*
+data/uploads/*
+```
+
+---
+
+## Important Deployment Note
+
+The current version is ideal for local use and portfolio demonstration. If deployed publicly without changes, all users would share the same SQLite database and document library.
+
+Before public multi-user deployment, add:
+
+- Authentication
+- Per-user document ownership
+- Per-user chat history
+- Protected API routes
+- Storage quotas and upload limits
+- Safer hosted model infrastructure
+
+---
 
 ## Roadmap
 
-- User accounts and protected document storage
-- Per-user chat history
-- Delete and rename chats
-- OCR for scanned PDFs
-- Document-level filters
-- Better source previews with page references
-- Postgres + pgvector support
-- Hosted deployment configuration
+| Priority | Upgrade |
+|---|---|
+| High | User accounts and protected document storage |
+| High | Per-user chat history and delete/rename chats |
+| Medium | OCR support for scanned PDFs |
+| Medium | Page-level source references |
+| Medium | Document filters and collections |
+| Advanced | Postgres + pgvector |
+| Advanced | Cloud-hosted Ollama or hosted model gateway |
+
+---
 
 ## Resume Summary
 
-DocuVault is a private PDF RAG search platform built with Next.js, TypeScript, SQLite, Docker, and Ollama. It implements PDF ingestion, text chunking, local embeddings, semantic retrieval, active-document prioritization, source-backed AI responses, and persistent chat history.
+> Built **DocuVault**, a private PDF RAG search platform using Next.js, TypeScript, SQLite, Docker, and Ollama. Implemented PDF ingestion, chunking, local embeddings, cosine similarity retrieval, active-document prioritization, source-backed AI responses, and persistent chat history.
+
+---
+
+<div align="center">
+
+<strong>Private documents. Local intelligence. Source-backed answers.</strong>
+
+<br />
+<br />
+
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=130&section=footer&color=0:111827,35:312E81,70:6D28D9,100:020617" alt="Footer banner" />
+
+</div>
