@@ -1,26 +1,122 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #060817;
+    --foreground: #f8fafc;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(124, 58, 237, 0.18), transparent 34%),
+      radial-gradient(circle at 80% 0%, rgba(37, 99, 235, 0.14), transparent 30%),
+      linear-gradient(135deg, #060817 0%, #0f172a 48%, #111827 100%);
+    color: var(--foreground);
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  ::selection {
+    background: rgba(167, 139, 250, 0.35);
+    color: #ffffff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.8);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(124, 58, 237, 0.55);
+    border: 2px solid rgba(15, 23, 42, 0.8);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(167, 139, 250, 0.75);
+  }
+
+  @keyframes vault-gradient {
+    0% {
+      background-position: 0% 50%;
+      transform: scale(1);
+    }
+
+    50% {
+      background-position: 100% 50%;
+      transform: scale(1.02);
+    }
+
+    100% {
+      background-position: 0% 50%;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes vault-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes vault-pulse {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+
+    50% {
+      opacity: 0.85;
+    }
+  }
+
+  .vault-animated-bg {
+    background-size: 180% 180%;
+    animation: vault-gradient 16s ease infinite;
+  }
+
+  .vault-fade-up {
+    animation: vault-fade-up 420ms ease both;
+  }
+
+  .vault-fade-up-slow {
+    animation: vault-fade-up 700ms ease both;
+  }
+
+  .vault-soft-pulse {
+    animation: vault-pulse 2.4s ease-in-out infinite;
+  }
+
+  .glass-panel {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.045);
+    box-shadow: 0 24px 80px rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(18px);
+  }
+
+  .line-clamp-2 {
+    display: -webkit-box;
+    line-clamp: 2;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+

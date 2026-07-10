@@ -9,13 +9,20 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "lucide-react": "^1.23.0",
+    "nanoid": "^5.1.16",
     "next": "16.2.10",
+    "pdf-parse": "^1.1.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20",
+    "@types/pdf-parse": "^1.1.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

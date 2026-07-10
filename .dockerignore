@@ -1,0 +1,10 @@
+ .dockerignore
+
+  node_modules
+  .next
+  .git
+  .env.local
+  data/rag.db
+  data/uploads/*
+  npm-debug.log
+  .DS_Store
