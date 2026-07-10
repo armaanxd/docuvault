@@ -25,6 +25,11 @@
 <img src="https://img.shields.io/badge/Model-Llama%203.1-A78BFA?style=flat-square" alt="Llama 3.1" />
 <img src="https://img.shields.io/badge/Embeddings-nomic--embed--text-60A5FA?style=flat-square" alt="nomic embed text" />
 
+<br />
+<br />
+
+<img width="100%" src="./public/docuvault-preview.svg" alt="DocuVault project preview" />
+
 </div>
 
 ---
