@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test lib/*.test.ts",
+    "eval": "node --experimental-strip-types scripts/eval.ts",
     "seed": "node --experimental-strip-types scripts/seed-sample.ts"
   },
   "dependencies": {
