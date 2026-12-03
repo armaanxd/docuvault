@@ -45,6 +45,8 @@ test("prompt asks for numeric citations", () => {
   const p = buildPrompt("Q?", [src({ n: 1, page: 4 })], "");
   assert.match(p, /\[1\] \(.*p\. 4\)/);
   assert.match(p, /cite.*\[n\]/i);
+  assert.match(p, /plain prose with no Markdown/);
+  assert.match(p, /lines starting with "• "/);
 });
 test("stripCitations removes single and grouped markers", () => {
   assert.equal(stripCitations("Yes [1] and also [2, 3]. Array a[i] stays."), "Yes and also. Array a[i] stays.");

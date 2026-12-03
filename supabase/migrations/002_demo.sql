@@ -79,7 +79,7 @@ set search_path = ''
 as $$
 declare
   user_cap constant int := 10;    -- tune from current Gemini free-tier limits
-  global_cap constant int := 200; -- tune from current Gemini free-tier limits
+  global_cap constant int := 400; -- gemini-3.5-flash-lite free tier: 500 generateContent/day
   uid uuid := (select auth.uid());
   allowed boolean;
 begin

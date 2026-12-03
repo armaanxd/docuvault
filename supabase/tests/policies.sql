@@ -113,7 +113,7 @@ do $$ begin
 end $$;
 
 -- global cap
-update public.global_usage set questions = 200 where usage_date = current_date;
+update public.global_usage set questions = 400 where usage_date = current_date;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated","is_anonymous":true}';
 do $$ begin

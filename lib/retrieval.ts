@@ -71,6 +71,7 @@ Answer the user's question using only the provided document context.
 Prioritize sources marked as active document when they are relevant.
 If the active document does not contain the answer but another uploaded document does, answer from the other document and clearly cite that source.
 If the uploaded documents do not contain enough information, say so clearly.
+Write plain prose with no Markdown: no asterisks, headings or bold. A short list is fine as lines starting with "• ".
 Be concise and accurate. Cite sources only as [n] or [n, m] using the numbers below, for example [1] or [2, 3]. Never write "Source 1" or any other citation format.
 
 Recent Chat History:

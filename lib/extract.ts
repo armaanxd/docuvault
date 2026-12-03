@@ -60,13 +60,33 @@ async function docxToMarkdown(buffer: Buffer): Promise<string> {
   );
 }
 
+type PdfItem = { str: string; transform: number[]; width: number; hasEOL?: boolean };
+
+// pdf.js splits words into several items ("resear" + "ch"): only add a space where the layout has a gap.
+// Line changes become a space, not "\n", so the viewer reflows text instead of showing the PDF's hard wraps.
+export function joinPdfItems(items: PdfItem[]): string {
+  let text = "";
+  let prev: PdfItem | null = null;
+  for (const item of items) {
+    if (prev) {
+      const size = Math.hypot(item.transform[2], item.transform[3]) || 1;
+      const sameLine = !prev.hasEOL && Math.abs(item.transform[5] - prev.transform[5]) < size * 0.5;
+      const gap = item.transform[4] - (prev.transform[4] + prev.width);
+      if (!sameLine || gap > size * 0.15) text += " ";
+    }
+    text += item.str;
+    prev = item;
+  }
+  return text;
+}
+
 async function pdfUnits(buffer: Buffer): Promise<Unit[]> {
   const pages: string[] = [];
   // pdf.js misreads xref offsets from a pooled Buffer; hand it a plain copy.
   await pdfParse(new Uint8Array(buffer) as unknown as Buffer, {
     // pdf-parse calls this once per page, in order.
-    pagerender: async (page: { getTextContent(): Promise<{ items: { str: string }[] }> }) => {
-      const text = (await page.getTextContent()).items.map((i) => i.str).join(" ");
+    pagerender: async (page: { getTextContent(): Promise<{ items: PdfItem[] }> }) => {
+      const text = joinPdfItems((await page.getTextContent()).items);
       pages.push(text);
       return text;
     },

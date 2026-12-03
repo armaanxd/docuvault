@@ -72,7 +72,7 @@ export async function embedText(
 }
 
 export async function generateAnswer(prompt: string): Promise<string> {
-  const response = await fetch(`${API}/gemini-3.5-flash:generateContent`, {
+  const response = await fetch(`${API}/gemini-3.5-flash-lite:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
@@ -112,7 +112,7 @@ export async function embedTexts(
 }
 
 export async function* streamAnswer(prompt: string): AsyncGenerator<string> {
-  const response = await fetch(`${API}/gemini-3.5-flash:streamGenerateContent?alt=sse`, {
+  const response = await fetch(`${API}/gemini-3.5-flash-lite:streamGenerateContent?alt=sse`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),

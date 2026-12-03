@@ -28,15 +28,15 @@ function must<T>({ data, error }: { data: T; error: { message: string } | null }
   return data as NonNullable<T>;
 }
 
-// Gemini free tier returns transient 5xx or times out under load (a 429 is usually the daily quota: no retry).
+// Gemini free tier returns transient 5xx, per-minute 429s and timeouts under load.
 async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await fn();
     } catch (error) {
-      if (i >= tries || !/\(5\d\d\)|TimeoutError/.test(String(error))) throw error;
-      console.log(`  Gemini busy, retrying in ${10 * i}s...`);
-      await new Promise((r) => setTimeout(r, 10_000 * i));
+      if (i >= tries || !/\((429|5\d\d)\)|TimeoutError/.test(String(error))) throw error;
+      console.log(`  Gemini busy, retrying in ${30 * i}s...`);
+      await new Promise((r) => setTimeout(r, 30_000 * i));
     }
   }
 }
@@ -76,6 +76,7 @@ for (const [i, { question }] of questions.entries()) {
   const ranked = rankChunks(await retry(() => embedText(question, "query")), rows, DOCUMENT_ID);
   const answer = await retry(() => generateAnswer(buildPrompt(question, ranked, "")));
   if (!/\[\d+(?:\s*,\s*\d+)*\]/.test(answer)) throw new Error(`Answer to "${question}" has no [n] citation.`);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- strip the full text from stored sources
   const sources = ranked.map(({ content, ...s }) => s);
   answered.push({ id: `${DOCUMENT_ID}-q${i + 1}`, document_id: DOCUMENT_ID, position: i, question, answer, sources });
   console.log(`\nQ${i + 1}: ${question}\nTop pages: ${sources.map((s) => s.page).join(", ")}\n${answer}`);
@@ -95,6 +96,7 @@ must(await db.from("documents").insert({
   id: DOCUMENT_ID, user_id: null, file_name: FILE_NAME, file_path: filePath, kind, text, is_sample: true,
 }));
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- join-only fields, not chunks columns
 must(await db.from("chunks").insert(rows.map(({ document_file_name, kind, ...row }) => row)));
 
 must(await db.from("sample_questions").insert(answered));

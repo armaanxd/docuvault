@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { splitCitations } from "@/lib/citations";
+import { collapseRepeats, plainText, splitCitations } from "@/lib/citations";
 import { sourceLabel } from "@/lib/retrieval";
 import { CitationChip } from "./CitationChip";
 import { useMotionPreset } from "./motion";
@@ -13,11 +13,14 @@ function renderContent(message: ChatMessage, onCite: OnCite) {
   const multiFile = new Set(sources.map((s) => s.documentId)).size > 1;
   const byN = new Map(sources.map((s) => [s.n, s]));
 
-  return splitCitations(message.content, new Set(byN.keys())).map((part, i) => {
+  const label = (n: number) => sourceLabel(byN.get(n)!, multiFile) || `source ${n}`;
+  const parts = collapseRepeats(splitCitations(plainText(message.content), new Set(byN.keys())), label);
+
+  return parts.map((part, i) => {
     if ("text" in part) return part.text;
     const source = byN.get(part.n)!;
     return (
-      <CitationChip key={i} label={sourceLabel(source, multiFile) || `source ${source.n}`} onClick={(event) => onCite(source, event.currentTarget)} />
+      <CitationChip key={i} label={label(part.n)} onClick={(event) => onCite(source, event.currentTarget)} />
     );
   });
 }

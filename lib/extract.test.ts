@@ -34,3 +34,10 @@ test("rejects mismatched content", () => {
   assert.throws(() => detectKind(Buffer.from([0x4d, 0x5a, 0, 0]), "notes.md"));
   assert.throws(() => detectKind(Buffer.from("hi"), "a.exe"));
 });
+test("pdf words split across text items are rejoined", async () => {
+  const sample = readFileSync(new URL("../samples/sample.pdf", import.meta.url));
+  const { text, units } = await extractDocument(sample, "sample.pdf");
+  for (const word of ["Congressional Research Service", "research and advancement", "the time. Much"]) assert.ok(text.includes(word), word);
+  for (const split of ["C ongressional", "resear ch", "the t ime"]) assert.ok(!text.includes(split), split);
+  assert.equal(text, units.map((u) => u.text).join("\n\n"));
+});
