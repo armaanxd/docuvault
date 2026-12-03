@@ -37,6 +37,13 @@ revoke all on public.sample_questions, public.global_usage from anon, authentica
 grant select on public.sample_questions to anon, authenticated;
 grant select on public.documents, public.chunks to anon;
 
+-- Replaces the 001 policy: users can never create or flip a row to is_sample (sample rows are seeded with the service key).
+drop policy if exists "users manage own documents" on public.documents;
+create policy "users manage own documents"
+on public.documents for all to authenticated
+using ((select auth.uid()) = user_id and not is_sample)
+with check ((select auth.uid()) = user_id and not is_sample);
+
 drop policy if exists "anyone reads sample documents" on public.documents;
 create policy "anyone reads sample documents"
 on public.documents for select to anon, authenticated
@@ -141,18 +148,18 @@ begin
 end;
 $$;
 
-create or replace function public.refund_question()
+drop function if exists public.refund_question();
+create or replace function public.refund_question(p_user_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  uid uuid := (select auth.uid());
   refunded boolean;
 begin
   update public.daily_usage set questions = questions - 1
-  where user_id = uid and usage_date = current_date and questions > 0
+  where user_id = p_user_id and usage_date = current_date and questions > 0
   returning true into refunded;
 
   if refunded then
@@ -164,7 +171,7 @@ $$;
 
 revoke all on function public.consume_question() from public, anon;
 revoke all on function public.consume_upload() from public, anon;
-revoke all on function public.refund_question() from public, anon;
+revoke all on function public.refund_question(uuid) from public, anon, authenticated;
 grant execute on function public.consume_question() to authenticated;
 grant execute on function public.consume_upload() to authenticated;
-grant execute on function public.refund_question() to authenticated;
+grant execute on function public.refund_question(uuid) to service_role;

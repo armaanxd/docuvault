@@ -25,12 +25,12 @@ insert into public.sample_questions (id, document_id, position, question, answer
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 do $$ begin
-  assert (select count(*) from public.documents) = 1, 'anon sees exactly one document';
+  assert (select count(*) from public.documents where id like 't-%') = 1, 'anon sees exactly one fixture document';
   assert (select text from public.documents where id = 't-sample') = 'sample body', 'anon reads sample text';
   assert (select count(*) from public.documents where id = 't-docb') = 0, 'anon cannot see B document';
-  assert (select count(*) from public.chunks) = 1, 'anon sees only sample chunks';
+  assert (select count(*) from public.chunks where id like 't-%') = 1, 'anon sees only sample chunks';
   assert (select count(*) from public.chunks where document_id = 't-docb') = 0, 'anon cannot see B chunks';
-  assert (select count(*) from public.sample_questions) = 1, 'anon sees only sample questions';
+  assert (select count(*) from public.sample_questions where id like 't-%') = 1, 'anon sees only sample questions';
 end $$;
 do $$ begin
   begin
@@ -62,11 +62,36 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
--- refund: one consume then refund returns both counters to 0
+-- publish attempts: users cannot create or flip is_sample rows
+do $$ begin
+  begin
+    insert into public.documents (id, user_id, file_name, file_path, is_sample)
+    values ('t-evil', '00000000-0000-0000-0000-00000000000a', 'e.pdf', 'e', true);
+    assert false, 'insert with is_sample must be rejected';
+  exception when insufficient_privilege then null; end;
+  insert into public.documents (id, user_id, file_name, file_path)
+  values ('t-a1', '00000000-0000-0000-0000-00000000000a', 'a.pdf', 'a');
+  begin
+    update public.documents set is_sample = true where id = 't-a1';
+    assert false, 'update to is_sample must be rejected';
+  exception when insufficient_privilege then null; end;
+  assert (select is_sample from public.documents where id = 't-a1') = false, 'row stayed private';
+end $$;
+
+-- refund is not callable by users
 do $$ begin
   assert public.consume_question() = 'ok', 'first consume ok';
-  perform public.refund_question();
-  perform public.refund_question(); -- extra refund must not go negative
+  begin
+    perform public.refund_question('00000000-0000-0000-0000-00000000000a');
+    assert false, 'authenticated must not execute refund_question';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- refund as service_role: one refund returns both counters to 0; extra refund stays at 0
+set local role service_role;
+do $$ begin
+  perform public.refund_question('00000000-0000-0000-0000-00000000000a');
+  perform public.refund_question('00000000-0000-0000-0000-00000000000a');
 end $$;
 reset role;
 do $$ begin

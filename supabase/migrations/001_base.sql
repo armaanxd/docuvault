@@ -112,32 +112,3 @@ create table if not exists public.daily_usage (
 
 alter table public.daily_usage enable row level security;
 revoke all on public.daily_usage from anon, authenticated;
-
--- Old boolean version; 002 replaces it with the text-returning one (hence the drop, so 001 stays re-runnable after 002).
-drop function if exists public.consume_question();
-create function public.consume_question()
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  allowed boolean;
-begin
-  if (select auth.uid()) is null then
-    return false;
-  end if;
-
-  insert into public.daily_usage (user_id, usage_date, questions)
-  values ((select auth.uid()), current_date, 1)
-  on conflict (user_id, usage_date) do update
-    set questions = public.daily_usage.questions + 1
-    where public.daily_usage.questions < 10
-  returning true into allowed;
-
-  return coalesce(allowed, false);
-end;
-$$;
-
-revoke all on function public.consume_question() from public, anon;
-grant execute on function public.consume_question() to authenticated;
