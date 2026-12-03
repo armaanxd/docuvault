@@ -14,6 +14,29 @@ export function readEmbedding(data: unknown): number[] {
   return values;
 }
 
+export function readBatchEmbeddings(data: unknown, expected: number): number[][] {
+  const items = (data as { embeddings?: Array<{ values?: unknown }> })?.embeddings;
+  if (
+    !Array.isArray(items) ||
+    items.length !== expected ||
+    !items.every(
+      (item) =>
+        Array.isArray(item?.values) && item.values.every((value) => typeof value === "number")
+    )
+  ) {
+    throw new Error("Gemini did not return the expected embeddings.");
+  }
+  return items.map((item) => item.values as number[]);
+}
+
+export function readSseText(line: string): string {
+  if (!line.startsWith("data:")) return "";
+  const data = JSON.parse(line.slice(5));
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts.map((part: { text?: unknown }) => (typeof part.text === "string" ? part.text : "")).join("");
+}
+
 export function readAnswer(data: unknown): string {
   const parts = (data as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
@@ -58,4 +81,58 @@ export async function generateAnswer(prompt: string): Promise<string> {
 
   if (!response.ok) throw new Error(`Gemini answer failed (${response.status}).`);
   return readAnswer(await response.json());
+}
+
+export async function embedTexts(
+  texts: string[],
+  kind: "document" | "query"
+): Promise<number[][]> {
+  if (texts.length === 0) return [];
+  const response = await fetch(`${API}/gemini-embedding-2:batchEmbedContents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
+    body: JSON.stringify({
+      requests: texts.map((text) => ({
+        model: "models/gemini-embedding-2",
+        content: {
+          parts: [{
+            text: kind === "document"
+              ? `title: none | text: ${text}`
+              : `task: question answering | query: ${text}`,
+          }],
+        },
+        output_dimensionality: 768,
+      })),
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (!response.ok) throw new Error(`Gemini embedding failed (${response.status}).`);
+  return readBatchEmbeddings(await response.json(), texts.length);
+}
+
+export async function* streamAnswer(prompt: string): AsyncGenerator<string> {
+  const response = await fetch(`${API}/gemini-3.5-flash:streamGenerateContent?alt=sse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (!response.ok || !response.body) throw new Error(`Gemini answer failed (${response.status}).`);
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const reader = response.body.getReader();
+  for (let r = await reader.read(); !r.done; r = await reader.read()) {
+    buffer += decoder.decode(r.value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const text = readSseText(line.trim());
+      if (text) yield text;
+    }
+  }
+  const text = readSseText((buffer + decoder.decode()).trim());
+  if (text) yield text;
 }
