@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "DocuVault",
-  description: "Private, source-backed PDF search.",
+  description: "Ask your documents; every answer cites its source.",
 };
 
 export default function RootLayout({
