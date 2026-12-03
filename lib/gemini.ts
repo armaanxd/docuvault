@@ -119,20 +119,35 @@ export async function* streamAnswer(prompt: string): AsyncGenerator<string> {
     signal: AbortSignal.timeout(60_000),
   });
 
-  if (!response.ok || !response.body) throw new Error(`Gemini answer failed (${response.status}).`);
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`Gemini answer failed (${response.status}).`);
+  }
 
   const decoder = new TextDecoder();
-  let buffer = "";
   const reader = response.body.getReader();
-  for (let r = await reader.read(); !r.done; r = await reader.read()) {
-    buffer += decoder.decode(r.value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const text = readSseText(line.trim());
-      if (text) yield text;
+  let buffer = "";
+  let yielded = false;
+  try {
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      buffer += decoder.decode(r.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const text = readSseText(line.trim());
+        if (text) {
+          yielded = true;
+          yield text;
+        }
+      }
     }
+    const text = readSseText((buffer + decoder.decode()).trim());
+    if (text) {
+      yielded = true;
+      yield text;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
   }
-  const text = readSseText((buffer + decoder.decode()).trim());
-  if (text) yield text;
+  if (!yielded) throw new Error("Gemini returned no answer.");
 }

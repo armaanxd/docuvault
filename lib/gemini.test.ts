@@ -39,6 +39,7 @@ test("embedTexts skips the network for an empty batch", async () => {
 
 test("streamAnswer joins lines split across chunks and throws on bad status", async () => {
   const realFetch = globalThis.fetch;
+  const realKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = "test";
   const line = (t: string) => `data: {"candidates":[{"content":{"parts":[{"text":"${t}"}]}}]}\n\n`;
   const full = line("Hel") + line("lo");
@@ -62,5 +63,40 @@ test("streamAnswer joins lines split across chunks and throws on bad status", as
     await assert.rejects(streamAnswer("q").next(), /500/);
   } finally {
     globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = realKey;
+  }
+});
+
+test("streamAnswer cancels the body on early exit and rejects an empty answer", async () => {
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test";
+  const enc = new TextEncoder();
+  let cancelled = false;
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(enc.encode('data: {"candidates":[{"content":{"parts":[{"text":"A"}]}}]}\n\n'));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        })
+      );
+    for await (const d of streamAnswer("q")) {
+      assert.equal(d, "A");
+      break;
+    }
+    assert.ok(cancelled);
+
+    globalThis.fetch = async () => new Response('data: {"usageMetadata":{}}\n\n');
+    await assert.rejects(streamAnswer("q").next(), /no answer/);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = realKey;
   }
 });
