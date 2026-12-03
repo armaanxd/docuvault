@@ -9,14 +9,16 @@
     FileText,
     Loader2,
     Lock,
+    LogOut,
     MessageSquare,
     Plus,
     Search,
     Send,
     Sparkles,
-    Trash2,
     UploadCloud,
   } from "lucide-react";
+  import { useRouter } from "next/navigation";
+  import { createClient } from "@/lib/supabase/client";
 
   type DocumentItem = {
     id: string;
@@ -42,6 +44,7 @@
   };
 
   export default function Home() {
+    const router = useRouter();
     const [documents, setDocuments] = useState<DocumentItem[]>([]);
     const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
     const [chatId, setChatId] = useState<string | null>(null);
@@ -57,20 +60,17 @@
       [documents, activeDocumentId]
     );
 
-    async function loadDocuments() {
+    async function getDocuments(): Promise<DocumentItem[]> {
       const response = await fetch("/api/documents");
       const data = await response.json();
-      const nextDocuments = data.documents ?? [];
-
-      setDocuments(nextDocuments);
-
-      if (!activeDocumentId && nextDocuments.length > 0) {
-        setActiveDocumentId(nextDocuments[0].id);
-      }
+      return data.documents ?? [];
     }
 
     useEffect(() => {
-      loadDocuments();
+      void getDocuments().then((nextDocuments) => {
+        setDocuments(nextDocuments);
+        setActiveDocumentId((current) => current ?? nextDocuments[0]?.id ?? null);
+      });
     }, []);
 
     async function handleUpload(event: FormEvent<HTMLFormElement>) {
@@ -103,7 +103,7 @@
       setFile(null);
       setActiveDocumentId(data.document.id);
       setNotice(`Indexed ${data.document.fileName} into ${data.document.chunks} chunks.`);
-      await loadDocuments();
+      setDocuments(await getDocuments());
       setUploading(false);
     }
 
@@ -167,6 +167,12 @@
       setNotice("");
     }
 
+    async function signOut() {
+      await createClient().auth.signOut();
+      router.replace("/login");
+      router.refresh();
+    }
+
     return (
       <main className="relative min-h-screen overflow-hidden bg-[#060817] text-slate-100">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.28),transparent_34%),radial-
@@ -183,17 +189,25 @@
               <div>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-violet-300/20 bg-violet-400/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.22em] text-violet-200">
-                    Local AI Workspace
+                    Limited Demo Workspace
                   </span>
                   <span className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200">
-                    Private by default
+                    Per-user access
                   </span>
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="flex items-center gap-1 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300 hover:bg-white/[0.06]"
+                  >
+                    <LogOut size={13} />
+                    Sign out
+                  </button>
                 </div>
                 <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
                   DocuVault
                 </h1>
                 <p className="mt-3 max-w-2xl text-base leading-7 text-slate-300 md:text-lg">
-                  Private AI search for your PDFs, powered locally by Ollama.
+                  Source-backed AI search for your PDFs, powered by Gemini.
                   Upload documents, ask precise questions, and inspect the evidence.
                 </p>
               </div>
@@ -205,8 +219,8 @@
                 <p className="mt-1 text-xs text-slate-400">Documents</p>
               </div>
               <div className="rounded-lg border border-white/10 bg-black/20 p-4">
-                <p className="text-2xl font-semibold">Local</p>
-                <p className="mt-1 text-xs text-slate-400">Ollama</p>
+                <p className="text-2xl font-semibold">Free</p>
+                <p className="mt-1 text-xs text-slate-400">Gemini tier</p>
               </div>
               <div className="rounded-lg border border-white/10 bg-black/20 p-4">
                 <p className="text-2xl font-semibold">RAG</p>
@@ -236,7 +250,7 @@
                     {file ? file.name : "Drop in a PDF or choose a file"}
                   </span>
                   <span className="mt-2 text-xs text-slate-500">
-                    Text-based PDFs work best in this version
+                    One text-based PDF, up to 5 MB. Avoid sensitive documents.
                   </span>
                   <input
                     type="file"
@@ -416,7 +430,7 @@
                       <div className="mr-auto max-w-3xl rounded-xl border border-white/10 bg-black/20 p-5">
                         <div className="flex items-center gap-3 text-sm text-slate-300">
                           <Loader2 className="animate-spin text-violet-200" size={19} />
-                          Reading indexed evidence with local AI...
+                          Reading indexed evidence with Gemini...
                         </div>
                       </div>
                     ) : null}

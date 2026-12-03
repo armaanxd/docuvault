@@ -1,12 +1,20 @@
-import { NextResponse } from "next/server";
+  import { NextResponse } from "next/server";
   import { listDocuments } from "@/lib/db";
+  import { createClient } from "@/lib/supabase/server";
 
   export const runtime = "nodejs";
   export const dynamic = "force-dynamic";
 
   export async function GET() {
     try {
-      const documents = listDocuments().map((document) => ({
+      const db = await createClient();
+      const { data } = await db.auth.getClaims();
+
+      if (!data?.claims) {
+        return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+      }
+
+      const documents = (await listDocuments(db)).map((document) => ({
         id: document.id,
         fileName: document.file_name,
         createdAt: document.created_at,
@@ -17,12 +25,7 @@ import { NextResponse } from "next/server";
       console.error(error);
 
       return NextResponse.json(
-        {
-          error:
-            error instanceof Error
-              ? error.message
-              : "Failed to load documents.",
-        },
+        { error: "Failed to load documents." },
         { status: 500 }
       );
     }

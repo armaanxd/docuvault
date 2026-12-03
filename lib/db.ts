@@ -1,209 +1,133 @@
-import Database from "better-sqlite3";
-  import fs from "node:fs";
-  import path from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-  const dataDir = path.join(process.cwd(), "data");
-  const dbPath = path.join(dataDir, "rag.db");
+export type DocumentRow = {
+  id: string;
+  file_name: string;
+  file_path: string;
+  created_at: string;
+};
 
-  fs.mkdirSync(dataDir, { recursive: true });
+export type ChunkRow = {
+  id: string;
+  document_id: string;
+  document_file_name: string;
+  chunk_index: number;
+  content: string;
+  embedding: number[];
+  created_at: string;
+};
 
-  const db = new Database(dbPath);
+export type ChatRow = {
+  id: string;
+  title: string;
+  active_document_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
+export type MessageRow = {
+  id: string;
+  chat_id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources: unknown;
+  created_at: string;
+};
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS documents (
-      id TEXT PRIMARY KEY,
-      file_name TEXT NOT NULL,
-      file_path TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
+function unwrap<T>({ data, error }: { data: T; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message);
+  return data;
+}
 
-    CREATE TABLE IF NOT EXISTS chunks (
-      id TEXT PRIMARY KEY,
-      document_id TEXT NOT NULL,
-      chunk_index INTEGER NOT NULL,
-      content TEXT NOT NULL,
-      embedding TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
-    );
+export async function insertDocument(db: SupabaseClient, document: DocumentRow) {
+  unwrap(await db.from("documents").insert(document));
+}
 
-    CREATE TABLE IF NOT EXISTS chats (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      active_document_id TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      FOREIGN KEY (active_document_id) REFERENCES documents(id) ON DELETE SET NULL
-    );
+export async function insertChunks(
+  db: SupabaseClient,
+  chunks: Array<Omit<ChunkRow, "document_file_name">>
+) {
+  unwrap(await db.from("chunks").insert(chunks));
+}
 
-    CREATE TABLE IF NOT EXISTS messages (
-      id TEXT PRIMARY KEY,
-      chat_id TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-      content TEXT NOT NULL,
-      sources TEXT,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
-    );
-  `);
+export async function listDocuments(db: SupabaseClient): Promise<DocumentRow[]> {
+  return unwrap(
+    await db
+      .from("documents")
+      .select("id, file_name, file_path, created_at")
+      .order("created_at", { ascending: false })
+  ) as DocumentRow[];
+}
 
-  export type DocumentRow = {
-    id: string;
-    file_name: string;
-    file_path: string;
-    created_at: string;
-  };
+export async function getDocument(
+  db: SupabaseClient,
+  documentId: string
+): Promise<DocumentRow | undefined> {
+  const data = unwrap(
+    await db
+      .from("documents")
+      .select("id, file_name, file_path, created_at")
+      .eq("id", documentId)
+      .maybeSingle()
+  );
+  return (data as DocumentRow | null) ?? undefined;
+}
 
-  export type ChunkRow = {
-    id: string;
-    document_id: string;
-    document_file_name: string;
-    chunk_index: number;
-    content: string;
-    embedding: string;
-    created_at: string;
-  };
+export async function listChunks(db: SupabaseClient): Promise<ChunkRow[]> {
+  const rows = unwrap(
+    await db
+      .from("chunks")
+      .select("id, document_id, chunk_index, content, embedding, created_at, documents!inner(file_name)")
+      .order("created_at", { ascending: false })
+  ) as unknown as Array<Omit<ChunkRow, "document_file_name"> & {
+    documents: { file_name: string };
+  }>;
 
-  export type ChatRow = {
-    id: string;
-    title: string;
-    active_document_id: string | null;
-    created_at: string;
-    updated_at: string;
-  };
+  return rows.map(({ documents, ...chunk }) => ({
+    ...chunk,
+    document_file_name: documents.file_name,
+  }));
+}
 
-  export type MessageRow = {
-    id: string;
-    chat_id: string;
-    role: "user" | "assistant";
-    content: string;
-    sources: string | null;
-    created_at: string;
-  };
+export async function createChat(db: SupabaseClient, chat: ChatRow) {
+  unwrap(await db.from("chats").insert(chat));
+}
 
-  export function insertDocument(document: DocumentRow) {
-    db.prepare(`
-      INSERT INTO documents (id, file_name, file_path, created_at)
-      VALUES (@id, @file_name, @file_path, @created_at)
-    `).run(document);
-  }
+export async function updateChatTimestamp(
+  db: SupabaseClient,
+  chatId: string,
+  updatedAt: string
+) {
+  unwrap(await db.from("chats").update({ updated_at: updatedAt }).eq("id", chatId));
+}
 
-  export function insertChunk(chunk: Omit<ChunkRow, "document_file_name">) {
-    db.prepare(`
-      INSERT INTO chunks (id, document_id, chunk_index, content, embedding, created_at)
-      VALUES (@id, @document_id, @chunk_index, @content, @embedding, @created_at)
-    `).run(chunk);
-  }
+export async function getChat(
+  db: SupabaseClient,
+  chatId: string
+): Promise<ChatRow | undefined> {
+  const data = unwrap(
+    await db
+      .from("chats")
+      .select("id, title, active_document_id, created_at, updated_at")
+      .eq("id", chatId)
+      .maybeSingle()
+  );
+  return (data as ChatRow | null) ?? undefined;
+}
 
-  export function listDocuments(): DocumentRow[] {
-    return db
-      .prepare(
-        `
-        SELECT id, file_name, file_path, created_at
-        FROM documents
-        ORDER BY created_at DESC
-      `
-      )
-      .all() as DocumentRow[];
-  }
+export async function insertMessage(db: SupabaseClient, message: MessageRow) {
+  unwrap(await db.from("messages").insert(message));
+}
 
-  export function getDocument(documentId: string): DocumentRow | undefined {
-    return db
-      .prepare(
-        `
-        SELECT id, file_name, file_path, created_at
-        FROM documents
-        WHERE id = ?
-      `
-      )
-      .get(documentId) as DocumentRow | undefined;
-  }
-
-  export function listChunks(): ChunkRow[] {
-    return db
-      .prepare(
-        `
-        SELECT
-          chunks.id,
-          chunks.document_id,
-          documents.file_name AS document_file_name,
-          chunks.chunk_index,
-          chunks.content,
-          chunks.embedding,
-          chunks.created_at
-        FROM chunks
-        JOIN documents ON documents.id = chunks.document_id
-        ORDER BY chunks.created_at DESC
-      `
-      )
-      .all() as ChunkRow[];
-  }
-
-  export function createChat(chat: ChatRow) {
-    db.prepare(`
-      INSERT INTO chats (id, title, active_document_id, created_at, updated_at)
-      VALUES (@id, @title, @active_document_id, @created_at, @updated_at)
-    `).run(chat);
-  }
-
-  export function updateChatTimestamp(chatId: string, updatedAt: string) {
-    db.prepare(`
-      UPDATE chats
-      SET updated_at = ?
-      WHERE id = ?
-    `).run(updatedAt, chatId);
-  }
-
-  export function listChats(): ChatRow[] {
-    return db
-      .prepare(
-        `
-        SELECT id, title, active_document_id, created_at, updated_at
-        FROM chats
-        ORDER BY updated_at DESC
-      `
-      )
-      .all() as ChatRow[];
-  }
-
-  export function getChat(chatId: string): ChatRow | undefined {
-    return db
-      .prepare(
-        `
-        SELECT id, title, active_document_id, created_at, updated_at
-        FROM chats
-        WHERE id = ?
-      `
-      )
-      .get(chatId) as ChatRow | undefined;
-  }
-
-  export function deleteChat(chatId: string) {
-    db.prepare(`
-      DELETE FROM chats
-      WHERE id = ?
-    `).run(chatId);
-  }
-
-  export function insertMessage(message: MessageRow) {
-    db.prepare(`
-      INSERT INTO messages (id, chat_id, role, content, sources, created_at)
-      VALUES (@id, @chat_id, @role, @content, @sources, @created_at)
-    `).run(message);
-  }
-
-  export function listMessages(chatId: string): MessageRow[] {
-    return db
-      .prepare(
-        `
-        SELECT id, chat_id, role, content, sources, created_at
-        FROM messages
-        WHERE chat_id = ?
-        ORDER BY created_at ASC
-      `
-      )
-      .all(chatId) as MessageRow[];
-  }
+export async function listMessages(
+  db: SupabaseClient,
+  chatId: string
+): Promise<MessageRow[]> {
+  return unwrap(
+    await db
+      .from("messages")
+      .select("id, chat_id, role, content, sources, created_at")
+      .eq("chat_id", chatId)
+      .order("created_at")
+  ) as MessageRow[];
+}

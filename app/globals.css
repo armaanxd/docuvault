@@ -119,4 +119,11 @@
     overflow: hidden;
   }
 
+  .eyebrow {
+    color: #a78bfa;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
 
