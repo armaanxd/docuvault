@@ -9,7 +9,6 @@
     FileText,
     Loader2,
     Lock,
-    LogOut,
     MessageSquare,
     Plus,
     Search,
@@ -17,8 +16,6 @@
     Sparkles,
     UploadCloud,
   } from "lucide-react";
-  import { useRouter } from "next/navigation";
-  import { createClient } from "@/lib/supabase/client";
 
   type DocumentItem = {
     id: string;
@@ -44,7 +41,6 @@
   };
 
   export default function Home() {
-    const router = useRouter();
     const [documents, setDocuments] = useState<DocumentItem[]>([]);
     const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
     const [chatId, setChatId] = useState<string | null>(null);
@@ -167,12 +163,6 @@
       setNotice("");
     }
 
-    async function signOut() {
-      await createClient().auth.signOut();
-      router.replace("/login");
-      router.refresh();
-    }
-
     return (
       <main className="relative min-h-screen overflow-hidden bg-[#060817] text-slate-100">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.28),transparent_34%),radial-
@@ -194,14 +184,6 @@
                   <span className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200">
                     Per-user access
                   </span>
-                  <button
-                    type="button"
-                    onClick={signOut}
-                    className="flex items-center gap-1 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300 hover:bg-white/[0.06]"
-                  >
-                    <LogOut size={13} />
-                    Sign out
-                  </button>
                 </div>
                 <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
                   DocuVault
