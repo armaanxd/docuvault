@@ -1,0 +1,1 @@
+`sample.pdf`: "Artificial Intelligence: Overview, Recent Advances, and Considerations for the 118th Congress", Congressional Research Service report R47644 (https://www.congress.gov/crs-product/R47644). US government work, public domain.
