@@ -56,6 +56,7 @@ export function chunkUnits(
   chunkSize = 1200,
   overlap = 200,
 ): Chunk[] {
+  if (chunkSize <= 0 || overlap >= chunkSize) throw new RangeError("chunkSize must be positive and greater than overlap.");
   const chunks: Chunk[] = [];
   let base = 0;
   for (const unit of units) {

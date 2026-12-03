@@ -20,3 +20,14 @@ test("long unit splits with overlap and never crosses units", () => {
   assert.deepEqual(chunks.map((c) => c.section), ["Intro", "Intro", "Intro", "End"]);
   assert.ok(chunks.every((c) => c.content.length <= 1200));
 });
+test("offsets match content for every chunk, including split units after empty ones", () => {
+  const units = [u("", 1), u("x".repeat(30) + " tail", 2), u("next", 3)];
+  const chunks = chunkUnits(units, 20, 5);
+  const text = units.map((x) => x.text).join("\n\n");
+  assert.ok(chunks.length > 2);
+  for (const c of chunks) assert.equal(text.slice(c.start, c.end), c.content);
+});
+test("rejects overlap >= chunk size and non-positive size", () => {
+  assert.throws(() => chunkUnits([u("abc")], 10, 10), RangeError);
+  assert.throws(() => chunkUnits([u("abc")], 0, 0), RangeError);
+});
