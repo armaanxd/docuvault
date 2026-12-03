@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { FileText } from "lucide-react";
 import { MotionConfig } from "motion/react";
@@ -64,6 +64,7 @@ export default function Home() {
     highlight: null,
   });
   const [citeTrigger, setCiteTrigger] = useState<HTMLElement | null>(null);
+  const citeRequest = useRef(0);
   const isPhone = useIsPhone();
   // The phone sheet is modal: keep focus out of the page behind it.
   const behindSheet = cited !== null && isPhone;
@@ -130,7 +131,12 @@ export default function Home() {
     setAsking(true);
     setNotice("");
     const answerId = nanoid();
-    setMessages((current) => [...current, { id: nanoid(), role: "user", content: question }]);
+    // Placeholder goes in now so a sample chip clicked mid-request can't land between question and answer.
+    setMessages((current) => [
+      ...current,
+      { id: nanoid(), role: "user", content: question },
+      { id: answerId, role: "assistant", content: "", streaming: true },
+    ]);
 
     try {
       await ensureSession();
@@ -160,21 +166,20 @@ export default function Home() {
         const meta = JSON.parse(head.slice(0, newline)) as { chatId: string; sources: Source[] };
         setChatId(meta.chatId);
         started = true;
-        setMessages((current) => [
-          ...current,
-          { id: answerId, role: "assistant", content: head.slice(newline + 1), sources: meta.sources, streaming: true },
-        ]);
+        patchMessage(answerId, (m) => ({ ...m, content: head.slice(newline + 1), sources: meta.sources }));
       }
     } catch (error) {
       setNotice(error instanceof Error && error.message ? error.message : "Could not answer question.");
     } finally {
+      // No empty assistant bubble left behind when the request failed before any text.
+      setMessages((current) => current.filter((m) => m.id !== answerId || m.content !== ""));
       patchMessage(answerId, (m) => ({ ...m, streaming: false }));
       setAsking(false);
     }
   }
 
   async function handleCite(source: Source, trigger?: HTMLElement) {
-    setCiteTrigger(trigger ?? null);
+    const request = ++citeRequest.current;
     let doc: DocText | undefined = texts[source.documentId];
     if (!doc) {
       const response = await fetch(`/api/documents/${source.documentId}/text`);
@@ -198,7 +203,10 @@ export default function Home() {
     }
 
     // Without the full text, fall back to the chunk preview, unhighlighted.
+    // A newer chip click won while we were fetching: drop this result.
+    if (request !== citeRequest.current) return;
     setView(doc ? { text: doc.text, highlight: { start: source.start, end: source.end }, originalUrl } : { text: source.preview, highlight: null, originalUrl });
+    setCiteTrigger(trigger ?? null);
     setCited(source);
   }
 
@@ -231,12 +239,6 @@ export default function Home() {
         </header>
 
         <main inert={behindSheet} className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-5 px-4 pt-8">
-          <div role="status">
-            {uploading || notice ? (
-              <p className="rounded-2xl bg-white/78 px-4 py-3 text-sm shadow-warm">{uploading ? "Indexing your file…" : notice}</p>
-            ) : null}
-          </div>
-
           {messages.length === 0 ? (
             <div className="rounded-3xl bg-white/78 px-6 py-8 text-center shadow-warm">
               <h2 className="text-xl font-bold">What do you want to know?</h2>
@@ -252,7 +254,13 @@ export default function Home() {
           )}
           <SuggestedQuestions questions={sample?.questions ?? []} onPick={handlePick} />
 
+          {/* Pinned with the AskBar so errors sit where the visitor acted and under the example chips. */}
           <div className="sticky bottom-0 mt-auto pt-2 pb-4">
+            <div role="status">
+              {uploading || notice ? (
+                <p className="mb-2 rounded-2xl bg-white/90 px-4 py-3 text-sm shadow-warm">{uploading ? "Indexing your file…" : notice}</p>
+              ) : null}
+            </div>
             <AskBar disabled={asking} onAsk={(q) => void handleAsk(q)} />
           </div>
         </main>
