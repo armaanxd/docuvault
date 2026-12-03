@@ -19,7 +19,8 @@ export function createClient() {
 function getCaptchaToken(): Promise<string> {
   return new Promise((resolve, reject) => {
     const host = document.createElement("div");
-    host.style.display = "none";
+    // Offscreen, not display:none, so the widget can still run.
+    host.style.cssText = "position:fixed;left:-10000px;top:0;";
     document.body.appendChild(host);
     let widgetId: string | undefined;
     let finished = false;
@@ -62,9 +63,9 @@ export function ensureSession(): Promise<void> {
       if (error) throw error;
     } catch {
       throw new Error(FAIL);
-    } finally {
-      inFlight = null;
     }
-  })();
+  })().finally(() => {
+    inFlight = null;
+  });
   return inFlight;
 }

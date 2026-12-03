@@ -62,6 +62,7 @@ export async function listDocuments(db: SupabaseClient): Promise<DocumentRow[]> 
     await db
       .from("documents")
       .select("id, file_name, file_path, kind, created_at")
+      .eq("is_sample", false) // RLS also lets everyone read sample rows; this list is own files only.
       .order("created_at", { ascending: false })
   ) as DocumentRow[];
 }

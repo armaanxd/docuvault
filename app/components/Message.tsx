@@ -1,20 +1,21 @@
 "use client";
 
 import { motion } from "motion/react";
+import { splitCitations } from "@/lib/citations";
 import { sourceLabel } from "@/lib/retrieval";
 import { CitationChip } from "./CitationChip";
 import { useMotionPreset } from "./motion";
 import type { ChatMessage, OnCite } from "./types";
 
-// Turns "[2]" markers into chips for the matching source; unknown numbers stay as text.
+// Turns "[2]" / "[2, 3]" markers into chips for the matching sources; unknown numbers are dropped.
 function renderContent(message: ChatMessage, onCite: OnCite) {
   const sources = message.sources ?? [];
   const multiFile = new Set(sources.map((s) => s.documentId)).size > 1;
+  const byN = new Map(sources.map((s) => [s.n, s]));
 
-  return message.content.split(/(\[\d+\])/g).map((part, i) => {
-    const n = /^\[(\d+)\]$/.exec(part)?.[1];
-    const source = n ? sources.find((s) => s.n === Number(n)) : undefined;
-    if (!source) return part;
+  return splitCitations(message.content, new Set(byN.keys())).map((part, i) => {
+    if ("text" in part) return part.text;
+    const source = byN.get(part.n)!;
     return (
       <CitationChip key={i} label={sourceLabel(source, multiFile) || `source ${source.n}`} onClick={(event) => onCite(source, event.currentTarget)} />
     );
@@ -43,7 +44,7 @@ export function Message({ message, onCite }: { message: ChatMessage; onCite: OnC
           <span aria-hidden className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 rounded-full bg-rose motion-safe:animate-pulse" />
         ) : null}
       </p>
-      {message.precomputed ? <p className="mt-2 text-xs text-ink-soft">Instant answer, prepared for the sample file</p> : null}
+      {message.precomputed ? <p className="mt-2 text-xs text-ink-soft">precomputed example</p> : null}
     </motion.li>
   );
 }
