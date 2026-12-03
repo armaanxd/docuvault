@@ -1,142 +1,119 @@
-  import { nanoid } from "nanoid";
-  import { NextResponse } from "next/server";
-  import { chunkText } from "@/lib/chunk";
-  import { insertChunks, insertDocument } from "@/lib/db";
-  import { embedText } from "@/lib/gemini";
-  import { isPdf } from "@/lib/file";
-  import { extractPdfText } from "@/lib/pdf";
-  import { createClient } from "@/lib/supabase/server";
+import { nanoid } from "nanoid";
+import { NextResponse } from "next/server";
+import { chunkUnits } from "@/lib/chunk";
+import { insertChunks, insertDocument } from "@/lib/db";
+import { detectKind, extractDocument } from "@/lib/extract";
+import { embedTexts } from "@/lib/gemini";
+import { createClient } from "@/lib/supabase/server";
 
-  export const runtime = "nodejs";
-  export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-  const MAX_FILE_SIZE = 5 * 1024 * 1024;
-  const MAX_CHUNKS = 30;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_CHUNKS = 30;
+const NO_TEXT = "No readable text found in this file.";
+const UNREADABLE = "Couldn't read this file. Is it a valid PDF, Word, Markdown or text file?";
 
-  export async function POST(request: Request) {
+const err = (error: string, status: number, extra?: object) =>
+  NextResponse.json({ error, ...extra }, { status });
+
+export async function POST(request: Request) {
+  try {
+    const db = await createClient();
+    const { data: auth } = await db.auth.getClaims();
+
+    if (!auth?.claims?.sub) return err("Sign in required.", 401);
+
+    const formData = await request.formData();
+    const file = formData.get("file");
+
+    if (!(file instanceof File)) return err("File is required.", 400);
+    if (file.size > MAX_FILE_SIZE) return err("Files are limited to 5 MB for this demo.", 413);
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    let kind;
     try {
-      const db = await createClient();
-      const { data: auth } = await db.auth.getClaims();
+      kind = detectKind(buffer, file.name);
+    } catch (e) {
+      return err(e instanceof Error ? e.message : "Unsupported or mismatched file type.", 400);
+    }
 
-      if (!auth?.claims?.sub) {
-        return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-      }
+    const { data: quota, error: quotaError } = await db.rpc("consume_upload");
+    if (quotaError) throw quotaError;
+    if (quota !== "ok") {
+      return err(
+        quota === "global_limit"
+          ? "The demo has hit its daily upload limit. Try again tomorrow."
+          : "Upload limit reached for this demo.",
+        429,
+        { reason: quota },
+      );
+    }
 
-      const formData = await request.formData();
-      const file = formData.get("file");
+    let extracted;
+    try {
+      extracted = await extractDocument(buffer, file.name);
+    } catch (e) {
+      return err(e instanceof Error && e.message === NO_TEXT ? NO_TEXT : UNREADABLE, 400);
+    }
 
-      if (!(file instanceof File)) {
-        return NextResponse.json(
-          { error: "PDF file is required." },
-          { status: 400 }
-        );
-      }
+    const chunks = chunkUnits(extracted.units);
+    if (chunks.length === 0) return err(NO_TEXT, 400);
+    if (chunks.length > MAX_CHUNKS) return err("This file is too long for the free demo.", 413);
 
-      if (file.type !== "application/pdf") {
-        return NextResponse.json(
-          { error: "Only PDF files are supported." },
-          { status: 400 }
-        );
-      }
+    const embeddings = await embedTexts(
+      chunks.map((c) => c.content),
+      "document",
+    );
 
-      if (file.size > MAX_FILE_SIZE) {
-        return NextResponse.json(
-          { error: "PDFs are limited to 5 MB for this demo." },
-          { status: 413 }
-        );
-      }
+    const documentId = nanoid();
+    const createdAt = new Date().toISOString();
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filePath = `${auth.claims.sub}/${documentId}-${safeFileName}`;
 
-      const { count, error: countError } = await db
-        .from("documents")
-        .select("id", { count: "exact", head: true });
+    const { error: uploadError } = await db.storage
+      .from("documents")
+      .upload(filePath, buffer, { contentType: file.type || "application/octet-stream" });
+    if (uploadError) throw uploadError;
 
-      if (countError) throw countError;
-      if ((count ?? 0) >= 1) {
-        return NextResponse.json(
-          { error: "This demo allows one PDF per account." },
-          { status: 409 }
-        );
-      }
-
-      const documentId = nanoid();
-      const createdAt = new Date().toISOString();
-
-      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const filePath = `${auth.claims.sub}/${documentId}-${safeFileName}`;
-
-      const buffer = Buffer.from(await file.arrayBuffer());
-      if (!isPdf(buffer)) {
-        return NextResponse.json(
-          { error: "The uploaded file is not a valid PDF." },
-          { status: 400 }
-        );
-      }
-
-      const text = await extractPdfText(buffer);
-      const chunks = chunkText(text);
-
-      if (chunks.length === 0) {
-        return NextResponse.json(
-          { error: "No readable chunks were found in this PDF." },
-          { status: 400 }
-        );
-      }
-
-      if (chunks.length > MAX_CHUNKS) {
-        return NextResponse.json(
-          { error: "This PDF is too long for the free demo." },
-          { status: 413 }
-        );
-      }
-
-      const indexedChunks = [];
-      for (const chunk of chunks) {
-        const embedding = await embedText(chunk.content, "document");
-        indexedChunks.push({
+    try {
+      await insertDocument(db, {
+        id: documentId,
+        file_name: file.name,
+        file_path: filePath,
+        kind,
+        text: extracted.text,
+        created_at: createdAt,
+      });
+      await insertChunks(
+        db,
+        chunks.map((chunk, i) => ({
           id: nanoid(),
           document_id: documentId,
           chunk_index: chunk.index,
           content: chunk.content,
-          embedding,
+          page: chunk.page,
+          section: chunk.section,
+          start_offset: chunk.start,
+          end_offset: chunk.end,
+          embedding: embeddings[i],
           created_at: createdAt,
-        });
-      }
-
-      const { error: uploadError } = await db.storage
-        .from("documents")
-        .upload(filePath, buffer, { contentType: "application/pdf" });
-
-      if (uploadError) throw uploadError;
-
-      try {
-        await insertDocument(db, {
-          id: documentId,
-          file_name: file.name,
-          file_path: filePath,
-          created_at: createdAt,
-        });
-        await insertChunks(db, indexedChunks);
-      } catch (error) {
-        await Promise.all([
-          db.storage.from("documents").remove([filePath]),
-          db.from("documents").delete().eq("id", documentId),
-        ]);
-        throw error;
-      }
-
-      return NextResponse.json({
-        document: {
-          id: documentId,
-          fileName: file.name,
-          chunks: chunks.length,
-        },
-      });
-    } catch (error) {
-      console.error(error);
-
-      return NextResponse.json(
-        { error: "Failed to upload and index PDF." },
-        { status: 500 }
+        })),
       );
+    } catch (error) {
+      await Promise.all([
+        db.storage.from("documents").remove([filePath]),
+        db.from("documents").delete().eq("id", documentId),
+      ]);
+      throw error;
     }
+
+    return NextResponse.json({
+      document: { id: documentId, fileName: file.name, kind, chunks: chunks.length },
+    });
+  } catch (error) {
+    console.error(error);
+    return err("Failed to upload and index file.", 500);
   }
+}

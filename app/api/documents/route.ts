@@ -17,6 +17,7 @@
       const documents = (await listDocuments(db)).map((document) => ({
         id: document.id,
         fileName: document.file_name,
+        kind: document.kind,
         createdAt: document.created_at,
       }));
 
