@@ -11,7 +11,7 @@ import {
   updateChatTimestamp,
 } from "@/lib/db";
 import { embedText, streamAnswer } from "@/lib/gemini";
-import { buildPrompt, rankChunks } from "@/lib/retrieval";
+import { buildPrompt, rankChunks, stripCitations } from "@/lib/retrieval";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,23 +54,20 @@ export async function POST(request: Request) {
 
     const now = new Date().toISOString();
     const resolvedChatId = chatId ?? nanoid();
-    let chat = chatId ? await getChat(db, chatId) : undefined;
-
-    if (!chat) {
-      const title = question.length > 64 ? `${question.slice(0, 64).trim()}...` : question;
-      await createChat(db, {
-        id: resolvedChatId,
-        title,
-        active_document_id: activeDocumentId ?? null,
-        created_at: now,
-        updated_at: now,
-      });
-      chat = await getChat(db, resolvedChatId);
-    }
+    // A new chat is only created after the answer streams, so failures leave no empty chat behind.
+    const chat = chatId ? await getChat(db, chatId) : undefined;
 
     const preferredDocumentId = activeDocumentId ?? chat?.active_document_id ?? null;
     if (preferredDocumentId && !(await getDocument(db, preferredDocumentId))) {
       return NextResponse.json({ error: "Selected document was not found." }, { status: 404 });
+    }
+
+    const chunks = await listChunks(db);
+    if (chunks.length === 0) {
+      return NextResponse.json(
+        { error: "Upload a file or pick the sample before asking." },
+        { status: 400 },
+      );
     }
 
     const { data: quota, error: quotaError } = await db.rpc("consume_question");
@@ -93,11 +90,10 @@ export async function POST(request: Request) {
     let first: string;
     let sources;
     try {
-      const chunks = await listChunks(db);
       const ranked = rankChunks(await embedText(question, "query"), chunks, preferredDocumentId);
-      const history = (await listMessages(db, resolvedChatId))
+      const history = (chat ? await listMessages(db, resolvedChatId) : [])
         .slice(-6)
-        .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+        .map((m) => `${m.role.toUpperCase()}: ${m.role === "assistant" ? stripCitations(m.content) : m.content}`)
         .join("\n\n");
       // eslint-disable-next-line @typescript-eslint/no-unused-vars -- strip the full text from client sources
       sources = ranked.map(({ content, ...s }) => s);
@@ -132,6 +128,16 @@ export async function POST(request: Request) {
         }
 
         try {
+          if (!chat) {
+            const title = question.length > 64 ? `${question.slice(0, 64).trim()}...` : question;
+            await createChat(db, {
+              id: resolvedChatId,
+              title,
+              active_document_id: activeDocumentId ?? null,
+              created_at: now,
+              updated_at: now,
+            });
+          }
           await insertMessage(db, {
             id: nanoid(),
             chat_id: resolvedChatId,

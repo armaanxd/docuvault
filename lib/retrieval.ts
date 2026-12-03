@@ -85,3 +85,8 @@ ${question}
 Answer:
 `.trim();
 }
+
+// Drops [n] / [n, m] markers so old source numbers are not reused for a new source set.
+export function stripCitations(text: string): string {
+  return text.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "");
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPrompt, rankChunks, sourceLabel, type Source } from "./retrieval.ts";
+import { buildPrompt, rankChunks, sourceLabel, stripCitations, type Source } from "./retrieval.ts";
 
 const row = (id: string, documentId: string, embedding: number[]) => ({
   id,
@@ -45,4 +45,7 @@ test("prompt asks for numeric citations", () => {
   const p = buildPrompt("Q?", [src({ n: 1, page: 4 })], "");
   assert.match(p, /\[1\] \(.*p\. 4\)/);
   assert.match(p, /cite.*\[n\]/i);
+});
+test("stripCitations removes single and grouped markers", () => {
+  assert.equal(stripCitations("Yes [1] and also [2, 3]. Array a[i] stays."), "Yes and also. Array a[i] stays.");
 });
