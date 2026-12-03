@@ -1,10 +1,9 @@
 "use client";
 
-import type { Source } from "@/lib/retrieval";
 import { Message } from "./Message";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, OnCite } from "./types";
 
-export function Conversation({ messages, onCite }: { messages: ChatMessage[]; onCite: (source: Source) => void }) {
+export function Conversation({ messages, onCite }: { messages: ChatMessage[]; onCite: OnCite }) {
   return (
     <div role="log" aria-label="Conversation">
       <ol className="flex flex-col gap-4">

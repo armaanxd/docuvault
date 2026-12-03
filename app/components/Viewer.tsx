@@ -9,7 +9,7 @@ import { KIND_TAG } from "./types";
 
 const PHONE = "(max-width: 767px)";
 
-function useIsPhone() {
+export function useIsPhone() {
   return useSyncExternalStore(
     (onChange) => {
       const query = window.matchMedia(PHONE);
@@ -29,6 +29,8 @@ type ViewerProps = {
   highlight: { start: number; end: number } | null;
   originalUrl?: string;
   onClose: () => void;
+  // Where focus goes on close; defaults to whatever was focused when the viewer opened.
+  returnFocusTo?: HTMLElement | null;
 };
 
 export function Viewer(props: ViewerProps) {
@@ -41,7 +43,7 @@ export function Viewer(props: ViewerProps) {
   );
 }
 
-function Panel({ title, kind, text, highlight, originalUrl, onClose, isPhone }: ViewerProps & { isPhone: boolean }) {
+function Panel({ title, kind, text, highlight, originalUrl, onClose, returnFocusTo, isPhone }: ViewerProps & { isPhone: boolean }) {
   const variants = useMotionPreset("slide");
   const reduced = useReducedMotion();
   const drag = useDragControls();
@@ -49,10 +51,11 @@ function Panel({ title, kind, text, highlight, originalUrl, onClose, isPhone }: 
   const mark = useRef<HTMLElement>(null);
   const titleId = useId();
   const close = useEffectEvent(onClose);
+  const getTrigger = useEffectEvent(() => returnFocusTo ?? (document.activeElement as HTMLElement | null));
 
   // Focus moves in on open and back to the trigger (e.g. the citation chip) on close.
   useEffect(() => {
-    const trigger = document.activeElement as HTMLElement | null;
+    const trigger = getTrigger();
     panel.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -66,7 +69,7 @@ function Panel({ title, kind, text, highlight, originalUrl, onClose, isPhone }: 
 
   useEffect(() => {
     mark.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
-  }, [highlight, text, reduced]);
+  }, [highlight?.start, highlight?.end, text, reduced]);
 
   const start = highlight ? Math.max(0, Math.min(highlight.start, text.length)) : 0;
   const end = highlight ? Math.max(start, Math.min(highlight.end, text.length)) : 0;

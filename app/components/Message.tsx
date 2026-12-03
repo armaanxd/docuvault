@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "motion/react";
-import { sourceLabel, type Source } from "@/lib/retrieval";
+import { sourceLabel } from "@/lib/retrieval";
 import { CitationChip } from "./CitationChip";
 import { useMotionPreset } from "./motion";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, OnCite } from "./types";
 
 // Turns "[2]" markers into chips for the matching source; unknown numbers stay as text.
-function renderContent(message: ChatMessage, onCite: (source: Source) => void) {
+function renderContent(message: ChatMessage, onCite: OnCite) {
   const sources = message.sources ?? [];
   const multiFile = new Set(sources.map((s) => s.documentId)).size > 1;
 
@@ -16,12 +16,12 @@ function renderContent(message: ChatMessage, onCite: (source: Source) => void) {
     const source = n ? sources.find((s) => s.n === Number(n)) : undefined;
     if (!source) return part;
     return (
-      <CitationChip key={i} label={sourceLabel(source, multiFile) || `source ${source.n}`} onClick={() => onCite(source)} />
+      <CitationChip key={i} label={sourceLabel(source, multiFile) || `source ${source.n}`} onClick={(event) => onCite(source, event.currentTarget)} />
     );
   });
 }
 
-export function Message({ message, onCite }: { message: ChatMessage; onCite: (source: Source) => void }) {
+export function Message({ message, onCite }: { message: ChatMessage; onCite: OnCite }) {
   const variants = useMotionPreset("rise");
   const isUser = message.role === "user";
 

@@ -10,7 +10,7 @@ import { AskBar } from "./components/AskBar";
 import { Conversation } from "./components/Conversation";
 import { FileRow } from "./components/FileRow";
 import { SuggestedQuestions } from "./components/SuggestedQuestions";
-import { Viewer } from "./components/Viewer";
+import { useIsPhone, Viewer } from "./components/Viewer";
 import type { ChatMessage, FileItem } from "./components/types";
 
 const MAX_FILES = 3;
@@ -35,6 +35,10 @@ export default function Home() {
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState("");
   const [cited, setCited] = useState<Source | null>(null);
+  const [citeTrigger, setCiteTrigger] = useState<HTMLElement | null>(null);
+  const isPhone = useIsPhone();
+  // The phone sheet is modal: keep focus out of the page behind it.
+  const behindSheet = cited !== null && isPhone;
 
   useEffect(() => {
     void getDocuments().then((next) => {
@@ -93,7 +97,7 @@ export default function Home() {
     // reducedMotion="user" skips transform animations from the first frame, before useMotionPreset can swap to fades after hydration.
     <MotionConfig reducedMotion="user">
       <div className={`flex min-h-dvh flex-col transition-[padding] motion-reduce:transition-none ${cited ? "md:pr-[440px]" : ""}`}>
-        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 pt-5 md:px-6">
+        <header inert={behindSheet} className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 pt-5 md:px-6">
           <div className="flex items-center gap-2.5">
             <span aria-hidden className="flex size-9 items-center justify-center rounded-2xl bg-accent text-ink shadow-chip">
               <FileText size={20} />
@@ -112,7 +116,7 @@ export default function Home() {
           />
         </header>
 
-        <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-5 px-4 pt-8">
+        <main inert={behindSheet} className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-5 px-4 pt-8">
           <div role="status">
             {uploading || notice ? (
               <p className="rounded-2xl bg-white/78 px-4 py-3 text-sm shadow-warm">{uploading ? "Indexing your file…" : notice}</p>
@@ -127,7 +131,13 @@ export default function Home() {
               </p>
             </div>
           ) : (
-            <Conversation messages={messages} onCite={setCited} />
+            <Conversation
+              messages={messages}
+              onCite={(source, trigger) => {
+                setCited(source);
+                setCiteTrigger(trigger ?? null);
+              }}
+            />
           )}
           <SuggestedQuestions questions={[]} onPick={() => {}} />
 
@@ -142,7 +152,8 @@ export default function Home() {
           kind={cited?.kind ?? "pdf"}
           text={cited?.preview ?? ""}
           highlight={null}
-          onClose={() => setCited(null)}
+          returnFocusTo={citeTrigger}
+        onClose={() => setCited(null)}
         />
       </div>
     </MotionConfig>

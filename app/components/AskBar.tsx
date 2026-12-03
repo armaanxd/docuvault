@@ -27,9 +27,9 @@ export function AskBar({ disabled, onAsk }: { disabled: boolean; onAsk: (questio
       <button
         type="submit"
         disabled={disabled}
-        className="flex items-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-ink shadow-chip disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-full bg-accent px-5 py-2 text-[19px] font-bold text-ink shadow-chip disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <Send size={16} aria-hidden />
+        <Send size={18} aria-hidden />
         Ask
       </button>
     </form>
