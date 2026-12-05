@@ -175,3 +175,6 @@ revoke all on function public.refund_question(uuid) from public, anon, authentic
 grant execute on function public.consume_question() to authenticated;
 grant execute on function public.consume_upload() to authenticated;
 grant execute on function public.refund_question(uuid) to service_role;
+
+-- Newer Supabase projects don't auto-grant table access to service_role; the seed, cleanup and chat routes need it.
+grant select, insert, update, delete on all tables in schema public to service_role;
