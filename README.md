@@ -9,6 +9,8 @@ Ask questions about your documents and get answers that cite the exact page or s
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-f4a259?style=flat-square&logo=supabase&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-embeddings%20%2B%20answers-d9576b?style=flat-square&logo=googlegemini&logoColor=white)
 
+![DocuVault answering a question with page citations, the cited passage highlighted in the PDF viewer](docs/screenshot.png)
+
 ## What it does
 
 - **Upload up to 3 files** (PDF, Word `.docx`, Markdown or plain text) and ask questions across all of them.
