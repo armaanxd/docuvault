@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_CHUNKS = 30;
+const MAX_CHUNKS = 80; // ~25 pages; keeps one upload under the free embedding limits (100 req, 30k tokens per minute)
 const NO_TEXT = "No readable text found in this file.";
 const UNREADABLE = "Couldn't read this file. Is it a valid PDF, Word, Markdown or text file?";
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
     const chunks = chunkUnits(extracted.units);
     if (chunks.length === 0) return err(NO_TEXT, 400);
-    if (chunks.length > MAX_CHUNKS) return err("This file is too long for the free demo.", 413);
+    if (chunks.length > MAX_CHUNKS) return err("The free demo takes files up to about 25 pages. This one is too long.", 413);
 
     const embeddings = await embedTexts(
       chunks.map((c) => c.content),

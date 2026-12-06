@@ -233,7 +233,7 @@ export default function Home() {
               canUpload={!uploading && ownFiles.length < MAX_FILES}
             />
             <p className="max-w-xs text-xs text-ink-soft md:text-right">
-              Demo uses Google Gemini, so don&apos;t upload anything sensitive. Max 3 files, 5 MB each.
+              Demo uses Google Gemini, so don&apos;t upload anything sensitive. Max 3 files, 5 MB and about 25 pages each.
             </p>
           </div>
         </header>
