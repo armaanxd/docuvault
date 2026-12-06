@@ -6,7 +6,7 @@ const turnstile = "https://challenges.cloudflare.com";
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdf-parse", "better-sqlite3"],
+  serverExternalPackages: ["pdf-parse"],
   async headers() {
     return [
       {
